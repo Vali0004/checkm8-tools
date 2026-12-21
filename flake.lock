@@ -1,0 +1,44 @@
+{
+  "nodes": {
+    "gaster": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797893869,
+        "narHash": "sha256-40bRP/sHjH3qjgnGQ4rP+1irxlI5K6jW8S6eRvYsfyM=",
+        "owner": "Vali0004",
+        "repo": "gaster",
+        "rev": "04a43940d0b0a62b21f6f07aa9a0e0c3edb137b7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Vali0004",
+        "repo": "gaster",
+        "type": "github"
+      }
+    },
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1781074563,
+        "narHash": "sha256-md8WlXOlfnIeHeOScMTTHFyf2d6iaTwPl2apR5EQ3P4=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "9ae611a455b90cf061d8f332b977e387bda8e1ca",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "9ae611a455b90cf061d8f332b977e387bda8e1ca",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "gaster": "gaster",
+        "nixpkgs": "nixpkgs"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
