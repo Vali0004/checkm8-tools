@@ -18,6 +18,9 @@
     packages = forAllSystems (system: pkgs: {
       default = self.packages.${system}.gaster;
       gaster = pkgs.callPackage ./gaster.nix { src = gaster; };
+      boot-pongo = pkgs.callPackage ./boot-pongo.nix {
+        inherit (self.packages.${system}) gaster;
+      };
       checkm8-kmod = pkgs.callPackage ./kmod/checkm8-kmod.nix {
         kernel = pkgs.linux_7_0;
       };
@@ -30,6 +33,7 @@
       default = pkgs.mkShell {
         packages = [
           self.packages.${system}.gaster
+          self.packages.${system}.boot-pongo
           pkgs.libirecovery
           pkgs.usbutils
         ];
