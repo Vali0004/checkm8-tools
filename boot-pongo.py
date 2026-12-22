@@ -166,6 +166,7 @@ def macho(*cmds):
 
 # iBEC wants a kernel and a monitor, and starts the monitor at EL3 with the kernel entry at x0+0x28
 # the monitor slot is too small for Pongo, so Pongo is the kernel and a stub monitor starts it
+# to boot a kernel, Pongo goes back to EL3 and jumps to the address the stub left in x8
 def wrap_pongo(pongo):
     if len(pongo) >= PONGO_SIZE:
         die("the PongoOS image is over 1 MB")
@@ -174,8 +175,9 @@ def wrap_pongo(pongo):
     kernel = macho(segment(b"__TEXT", base, size, size, 5), segment(b"__LAST", base + size, 0x4000, 0, 1),
                    thread(base + offset)).ljust(offset, b"\0") + pongo.ljust(PONGO_SIZE, b"\0")
     stub = struct.pack(
-        "<15I",
+        "<30I",
         0xF9401401,              # ldr x1, [x0, #0x28]
+        0x100001E8,              # adr x8, boot_kernel
         0xD2C00102, 0xF2A30002,  # mov x2, #0x818000000
         0x91440043,              # add x3, x2, #0x100000
         0xA8C11424,              # ldp x4, x5, [x1], #16
@@ -184,10 +186,31 @@ def wrap_pongo(pongo):
         0xD5033F9F, 0xD508751F,  # dsb sy ; ic iallu
         0xD5033F9F, 0xD5033FDF,  # dsb sy ; isb
         0xD2C00102, 0xF2A30002,  # mov x2, #0x818000000
-        0xD61F0040)              # br x2
+        0xD61F0040,              # br x2
+        # boot_kernel: enter the kernel at EL1 with interrupts masked, x0 is still the monitor's
+        0x10003E02, 0xD51EC002,  # adr x2, vectors ; msr vbar_el3, x2
+        0xD51E115F,              # msr cptr_el3, xzr
+        0xD2808602, 0xD51E1102,  # mov x2, #0x430 ; msr scr_el3, x2
+        0xD28078A2, 0xD51E4002,  # mov x2, #0x3c5 ; msr spsr_el3, x2
+        0xA9420400, 0xD51E4021,  # ldp x0, x1, [x0, #0x20] ; msr elr_el3, x1
+        0xD5033F9F, 0xD508751F,  # dsb sy ; ic iallu
+        0xD5033F9F, 0xD5033FDF,  # dsb sy ; isb
+        0xD69F03E0)              # eret
+    # EL3 vectors: hang, except for an smc from the kernel: x0 = 0x44504a50 runs the code at x1 at EL3, others get -1
+    vectors = struct.pack("<I", 0x14000000).ljust(0x80, b"\0") * 8 + struct.pack(
+        "<14I",
+        0xD51ED049,              # msr tpidr_el3, x9
+        0xD2894A09, 0xF2A88A09,  # mov x9, #0x44504a50
+        0xEB09001F, 0xD53ED049,  # cmp x0, x9 ; mrs x9, tpidr_el3
+        0x54000060,              # b.eq run
+        0x92800000, 0xD69F03E0,  # mov x0, #-1 ; eret
+        0xAA0103E0,              # run: mov x0, x1
+        0xD5033F9F, 0xD508751F,  # dsb sy ; ic iallu
+        0xD5033F9F, 0xD5033FDF,  # dsb sy ; isb
+        0xD61F0000)              # br x0
     base = 0x4100000000
     monitor = macho(segment(b"__TEXT", base, 0x4000, 0x4000, 5), thread(base + 0x1000))
-    monitor = (monitor.ljust(0x1000, b"\0") + stub).ljust(0x4000, b"\0")
+    monitor = (monitor.ljust(0x1000, b"\0") + stub.ljust(0x800, b"\0") + vectors).ljust(0x4000, b"\0")
     # iBEC looks for the monitor 0x1c bytes after the size in the fat header
     size = len(kernel) + 4
     size += -(0x1C + size) % 16
